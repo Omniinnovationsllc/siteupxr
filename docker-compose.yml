@@ -1,0 +1,16 @@
+services:
+  siteupxr:
+    build: .
+    container_name: siteupxr
+    restart: unless-stopped
+    ports:
+      - "5055:5000"
+    volumes:
+      - ./instance:/app/instance
+      - ./static/screenshots:/app/static/screenshots
+      - ./static/baselines:/app/static/baselines
+    env_file:
+      - .env
+    environment:
+      - PYTHONUNBUFFERED=1
+    shm_size: '256m'

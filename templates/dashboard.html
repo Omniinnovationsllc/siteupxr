@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - SiteUpXR{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Dashboard</h1>
+        <p class="text-muted">Real-time monitoring overview</p>
+    </div>
+    <div class="header-actions">
+        <span id="last-updated" class="text-muted text-sm"></span>
+        <button class="btn btn-primary" id="btn-check-all" onclick="triggerCheckAll()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            Run All Checks
+        </button>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-icon stat-total">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        </div>
+        <div class="stat-content">
+            <span class="stat-value" id="stat-total">{{ sites|length }}</span>
+            <span class="stat-label">Total Sites</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon stat-up">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </div>
+        <div class="stat-content">
+            <span class="stat-value" id="stat-up">{{ latest_checks|selectattr('is_up')|list|length }}</span>
+            <span class="stat-label">Sites Up</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon stat-down">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+        </div>
+        <div class="stat-content">
+            <span class="stat-value" id="stat-down">{{ latest_checks|rejectattr('is_up')|list|length }}</span>
+            <span class="stat-label">Sites Down</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon stat-alerts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <div class="stat-content">
+            <span class="stat-value" id="stat-alerts">{{ events|length }}</span>
+            <span class="stat-label">Active Alerts</span>
+        </div>
+    </div>
+</div>
+
+<!-- Site Status Grid -->
+<div class="section-header">
+    <h2>Site Status</h2>
+</div>
+<div class="sites-grid" id="sites-grid">
+    {% for site in sites %}
+    {% set check = none %}
+    {% for c in latest_checks %}
+        {% if c.site_id == site.id %}
+            {% set check = c %}
+        {% endif %}
+    {% endfor %}
+    <div class="site-card {% if check and check.is_up %}status-up{% elif check %}status-down{% else %}status-unknown{% endif %}"
+         data-site-id="{{ site.id }}">
+        <div class="site-card-header">
+            <div class="status-indicator {% if check and check.is_up %}up{% elif check %}down{% else %}unknown{% endif %}"></div>
+            <h3 class="site-name">{{ site.name }}</h3>
+            <button class="btn btn-sm btn-ghost" onclick="triggerCheckSingle({{ site.id }})" title="Check now">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </button>
+        </div>
+        <div class="site-card-url">{{ site.url }}</div>
+        <div class="site-card-metrics">
+            {% if check %}
+            <div class="metric">
+                <span class="metric-label">Status</span>
+                <span class="metric-value {% if check.is_up %}text-green{% else %}text-red{% endif %}">
+                    {{ 'UP' if check.is_up else 'DOWN' }}
+                </span>
+            </div>
+            <div class="metric">
+                <span class="metric-label">Response</span>
+                <span class="metric-value">{{ check.response_time_ms|round(0)|int if check.response_time_ms else '---' }}ms</span>
+            </div>
+            <div class="metric">
+                <span class="metric-label">HTTP</span>
+                <span class="metric-value">{{ check.status_code or '---' }}</span>
+            </div>
+            <div class="metric">
+                <span class="metric-label">Diff</span>
+                <span class="metric-value {% if check.diff_flagged %}text-yellow{% endif %}">
+                    {{ '%.1f'|format(check.diff_percent) if check.diff_percent is not none else '---' }}%
+                </span>
+            </div>
+            {% else %}
+            <div class="metric">
+                <span class="metric-label">Status</span>
+                <span class="metric-value text-muted">No data</span>
+            </div>
+            {% endif %}
+        </div>
+        {% if check and check.screenshot_path %}
+        <div class="site-card-screenshot">
+            <img src="{{ url_for('static', filename=check.screenshot_path) }}" alt="Screenshot"
+                 loading="lazy" onclick="openScreenshot(this.src, '{{ site.name }}')">
+        </div>
+        {% endif %}
+        <div class="site-card-footer">
+            <a href="{{ url_for('site_detail', site_id=site.id) }}" class="btn btn-sm btn-ghost">Details</a>
+            {% if check %}
+            <span class="text-muted text-xs">{{ check.checked_at }}</span>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Screenshot Modal -->
+<div id="screenshot-modal" class="modal" onclick="closeScreenshot()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3 id="modal-title"></h3>
+            <button class="btn btn-ghost" onclick="closeScreenshot()">&times;</button>
+        </div>
+        <img id="modal-screenshot" src="" alt="Full screenshot">
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const socket = io();
+
+socket.on('checks_updated', function(data) {
+    location.reload();
+});
+
+function triggerCheckAll() {
+    const btn = document.getElementById('btn-check-all');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Checking...';
+    fetch('/api/check/all', { method: 'POST' })
+        .then(r => r.json())
+        .then(() => {
+            // Will reload on socket event
+        });
+}
+
+function triggerCheckSingle(siteId) {
+    fetch('/api/check/' + siteId, { method: 'POST' })
+        .then(r => r.json());
+}
+
+function openScreenshot(src, name) {
+    document.getElementById('modal-screenshot').src = src;
+    document.getElementById('modal-title').textContent = name;
+    document.getElementById('screenshot-modal').classList.add('active');
+}
+
+function closeScreenshot() {
+    document.getElementById('screenshot-modal').classList.remove('active');
+}
+
+// Auto-refresh status every 60 seconds
+setInterval(() => {
+    fetch('/api/status')
+        .then(r => r.json())
+        .then(data => {
+            document.getElementById('last-updated').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+            let up = 0, down = 0;
+            data.forEach(s => {
+                if (s.is_up === true) up++;
+                else if (s.is_up === false) down++;
+            });
+            document.getElementById('stat-up').textContent = up;
+            document.getElementById('stat-down').textContent = down;
+        });
+}, 60000);
+</script>
+{% endblock %}

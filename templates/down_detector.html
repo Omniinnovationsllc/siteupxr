@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Down Detector - SiteUpXR{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Down Detector</h1>
+        <p class="text-muted">Live uptime status bars &mdash; updated periodically</p>
+    </div>
+    <div class="header-actions">
+        <select id="timerange" class="form-select" onchange="loadUptimeBars()">
+            <option value="24">Last 24 Hours</option>
+            <option value="48">Last 48 Hours</option>
+            <option value="72" selected>Last 72 Hours</option>
+            <option value="168">Last 7 Days</option>
+        </select>
+    </div>
+</div>
+
+<div class="down-detector-grid" id="detector-grid">
+    {% for site in sites %}
+    <div class="detector-row" data-site-id="{{ site.id }}">
+        <div class="detector-info">
+            <div class="detector-name">
+                <span class="status-dot" id="dot-{{ site.id }}"></span>
+                {{ site.name }}
+            </div>
+            <div class="detector-url text-muted text-xs">{{ site.url }}</div>
+        </div>
+        <div class="detector-bar-container">
+            <div class="uptime-bar" id="bar-{{ site.id }}">
+                <div class="bar-loading">Loading...</div>
+            </div>
+        </div>
+        <div class="detector-stats" id="stats-{{ site.id }}">
+            <span class="uptime-pct">---%</span>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="legend">
+    <div class="legend-item"><span class="legend-color up"></span> Up</div>
+    <div class="legend-item"><span class="legend-color down"></span> Down</div>
+    <div class="legend-item"><span class="legend-color unknown"></span> No Data</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const socket = io();
+const siteIds = [{% for site in sites %}{{ site.id }}{% if not loop.last %},{% endif %}{% endfor %}];
+
+function loadUptimeBars() {
+    const hours = document.getElementById('timerange').value;
+    siteIds.forEach(id => {
+        fetch(`/api/site/${id}/history?hours=${hours}`)
+            .then(r => r.json())
+            .then(data => renderUptimeBar(id, data, parseInt(hours)));
+    });
+}
+
+function renderUptimeBar(siteId, data, hours) {
+    const bar = document.getElementById('bar-' + siteId);
+    const dot = document.getElementById('dot-' + siteId);
+    const stats = document.getElementById('stats-' + siteId);
+
+    if (!data.length) {
+        bar.innerHTML = '<div class="bar-segment unknown" style="width:100%" title="No data"></div>';
+        dot.className = 'status-dot unknown';
+        stats.querySelector('.uptime-pct').textContent = '---';
+        return;
+    }
+
+    // Build segments
+    const totalSlots = Math.min(90, data.length || 1);
+    const slotSize = Math.max(1, Math.floor(data.length / totalSlots));
+    let segments = [];
+
+    for (let i = 0; i < data.length; i += slotSize) {
+        const chunk = data.slice(i, i + slotSize);
+        const upCount = chunk.filter(c => c.is_up).length;
+        const ratio = upCount / chunk.length;
+        let cls = 'up';
+        if (ratio === 0) cls = 'down';
+        else if (ratio < 1) cls = 'degraded';
+        segments.push({ cls, time: chunk[0].checked_at, ratio });
+    }
+
+    bar.innerHTML = segments.map(s =>
+        `<div class="bar-segment ${s.cls}" style="width:${100/segments.length}%"
+              title="${s.time} - ${Math.round(s.ratio * 100)}% up"></div>`
+    ).join('');
+
+    // Current status
+    const lastUp = data[data.length - 1].is_up;
+    dot.className = 'status-dot ' + (lastUp ? 'up' : 'down');
+
+    // Uptime percentage
+    const totalUp = data.filter(d => d.is_up).length;
+    const pct = ((totalUp / data.length) * 100).toFixed(2);
+    stats.querySelector('.uptime-pct').textContent = pct + '%';
+}
+
+// Initial load
+loadUptimeBars();
+
+// Refresh every 60 seconds
+setInterval(loadUptimeBars, 60000);
+
+socket.on('checks_updated', function() {
+    loadUptimeBars();
+});
+</script>
+{% endblock %}

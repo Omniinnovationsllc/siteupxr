@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Sites - SiteUpXR{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Managed Sites</h1>
+        <p class="text-muted">Add, edit, and manage monitored sites</p>
+    </div>
+    <button class="btn btn-primary" onclick="document.getElementById('add-modal').classList.add('active')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add Site
+    </button>
+</div>
+
+<div class="table-container">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Status</th>
+                <th>Name</th>
+                <th>URL</th>
+                <th>Interval</th>
+                <th>Diff Threshold</th>
+                <th>Active</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for site in sites %}
+            <tr>
+                <td>
+                    <span class="status-dot" id="site-status-{{ site.id }}"></span>
+                </td>
+                <td><strong>{{ site.name }}</strong></td>
+                <td><a href="{{ site.url }}" target="_blank" class="text-link">{{ site.url }}</a></td>
+                <td>{{ site.check_interval }}min</td>
+                <td>{{ site.diff_threshold }}%</td>
+                <td>
+                    <span class="badge {% if site.is_active %}badge-green{% else %}badge-gray{% endif %}">
+                        {{ 'Active' if site.is_active else 'Paused' }}
+                    </span>
+                </td>
+                <td>
+                    <div class="btn-group">
+                        <a href="{{ url_for('site_detail', site_id=site.id) }}" class="btn btn-sm btn-ghost">View</a>
+                        <form method="POST" action="{{ url_for('site_delete', site_id=site.id) }}"
+                              onsubmit="return confirm('Delete {{ site.name }}?')">
+                            <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Add Site Modal -->
+<div id="add-modal" class="modal" onclick="this.classList.remove('active')">
+    <div class="modal-content modal-sm" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3>Add New Site</h3>
+            <button class="btn btn-ghost" onclick="document.getElementById('add-modal').classList.remove('active')">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('site_add') }}">
+            <div class="form-group">
+                <label for="name">Site Name</label>
+                <input type="text" id="name" name="name" required placeholder="My Website">
+            </div>
+            <div class="form-group">
+                <label for="url">URL</label>
+                <input type="text" id="url" name="url" required placeholder="https://example.com">
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="check_interval">Check Interval (min)</label>
+                    <input type="number" id="check_interval" name="check_interval" value="30" min="1">
+                </div>
+                <div class="form-group">
+                    <label for="diff_threshold">Diff Threshold (%)</label>
+                    <input type="number" id="diff_threshold" name="diff_threshold" value="5" min="0" max="100" step="0.1">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Add Site</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

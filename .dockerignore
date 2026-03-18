@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+instance/
+static/screenshots/
+static/baselines/
+.env
+*.db
+.git/
+venv/
+.venv/

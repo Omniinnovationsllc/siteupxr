@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Settings - SiteUpXR{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Settings</h1>
+        <p class="text-muted">Configure monitoring intervals, notifications, and thresholds</p>
+    </div>
+</div>
+
+<form method="POST" action="{{ url_for('settings_page') }}">
+    <div class="settings-grid">
+        <!-- Monitoring -->
+        <div class="settings-card">
+            <h3>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                Monitoring
+            </h3>
+            <div class="form-group">
+                <label for="check_interval">Default Check Interval (minutes)</label>
+                <input type="number" id="check_interval" name="check_interval"
+                       value="{{ settings.check_interval }}" min="1" max="1440">
+                <p class="form-help">How often to check sites by default</p>
+            </div>
+            <div class="form-group">
+                <label for="diff_threshold">Default Diff Threshold (%)</label>
+                <input type="number" id="diff_threshold" name="diff_threshold"
+                       value="{{ settings.diff_threshold }}" min="0" max="100" step="0.1">
+                <p class="form-help">Visual difference percentage that triggers an alert</p>
+            </div>
+        </div>
+
+        <!-- Email Notifications -->
+        <div class="settings-card">
+            <h3>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                Email Notifications
+            </h3>
+            <div class="form-group">
+                <label for="smtp_server">SMTP Server</label>
+                <input type="text" id="smtp_server" name="smtp_server"
+                       value="{{ settings.smtp_server }}" placeholder="smtp.gmail.com">
+            </div>
+            <div class="form-group">
+                <label for="smtp_port">SMTP Port</label>
+                <input type="number" id="smtp_port" name="smtp_port"
+                       value="{{ settings.smtp_port }}" placeholder="587">
+            </div>
+            <div class="form-group">
+                <label for="smtp_username">SMTP Username</label>
+                <input type="text" id="smtp_username" name="smtp_username"
+                       value="{{ settings.smtp_username }}" placeholder="your@email.com">
+            </div>
+            <div class="form-group">
+                <label for="smtp_password">SMTP Password</label>
+                <input type="password" id="smtp_password" name="smtp_password"
+                       placeholder="Leave blank to keep current">
+            </div>
+            <div class="form-group">
+                <label for="notification_email">Notification Recipient</label>
+                <input type="email" id="notification_email" name="notification_email"
+                       value="{{ settings.notification_email }}" placeholder="alerts@example.com">
+            </div>
+        </div>
+
+        <!-- Webhook -->
+        <div class="settings-card">
+            <h3>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                Webhook (Discord / Slack)
+            </h3>
+            <div class="form-group">
+                <label for="webhook_url">Webhook URL</label>
+                <input type="url" id="webhook_url" name="webhook_url"
+                       value="{{ settings.webhook_url }}" placeholder="https://discord.com/api/webhooks/...">
+                <p class="form-help">Compatible with Discord and Slack webhook formats</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="settings-actions">
+        <button type="submit" class="btn btn-primary">Save Settings</button>
+    </div>
+</form>
+{% endblock %}

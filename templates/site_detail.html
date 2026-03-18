@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}{{ site.name }} - SiteUpXR{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('sites_list') }}" class="text-link text-sm">&larr; All Sites</a>
+        <h1>{{ site.name }}</h1>
+        <p class="text-muted">{{ site.url }}</p>
+    </div>
+    <div class="header-actions">
+        <button class="btn btn-secondary" onclick="triggerCheckSingle({{ site.id }})">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            Check Now
+        </button>
+        <form method="POST" action="{{ url_for('site_set_baseline', site_id=site.id) }}" style="display:inline">
+            <button type="submit" class="btn btn-secondary" title="Use latest screenshot as the visual baseline">Set Baseline</button>
+        </form>
+    </div>
+</div>
+
+<!-- Current Status -->
+<div class="detail-grid">
+    <div class="detail-card">
+        <h3>Current Status</h3>
+        {% if latest %}
+        <div class="detail-status {% if latest.is_up %}up{% else %}down{% endif %}">
+            <span class="status-big">{{ 'ONLINE' if latest.is_up else 'OFFLINE' }}</span>
+        </div>
+        <div class="detail-metrics">
+            <div class="metric-row">
+                <span>HTTP Status</span>
+                <span>{{ latest.status_code or 'N/A' }}</span>
+            </div>
+            <div class="metric-row">
+                <span>Response Time</span>
+                <span>{{ latest.response_time_ms|round(0)|int if latest.response_time_ms else 'N/A' }}ms</span>
+            </div>
+            <div class="metric-row">
+                <span>SSL Valid</span>
+                <span class="{% if latest.ssl_valid %}text-green{% else %}text-red{% endif %}">
+                    {{ 'Yes' if latest.ssl_valid else 'No' }}
+                </span>
+            </div>
+            <div class="metric-row">
+                <span>SSL Expiry</span>
+                <span>{{ latest.ssl_expiry or 'N/A' }}</span>
+            </div>
+            <div class="metric-row">
+                <span>Visual Diff</span>
+                <span class="{% if latest.diff_flagged %}text-yellow{% endif %}">
+                    {{ '%.1f'|format(latest.diff_percent) if latest.diff_percent is not none else 'N/A' }}%
+                    {% if latest.diff_flagged %}<span class="badge badge-yellow">FLAGGED</span>{% endif %}
+                </span>
+            </div>
+            <div class="metric-row">
+                <span>Last Check</span>
+                <span>{{ latest.checked_at }}</span>
+            </div>
+            {% if latest.error_message %}
+            <div class="metric-row error-row">
+                <span>Error</span>
+                <span class="text-red">{{ latest.error_message }}</span>
+            </div>
+            {% endif %}
+        </div>
+        {% else %}
+        <p class="text-muted">No checks performed yet</p>
+        {% endif %}
+    </div>
+
+    <!-- Screenshot -->
+    <div class="detail-card">
+        <h3>Latest Screenshot</h3>
+        {% if latest and latest.screenshot_path %}
+        <div class="screenshot-container">
+            <img src="{{ url_for('static', filename=latest.screenshot_path) }}" alt="Screenshot"
+                 onclick="openScreenshot(this.src, '{{ site.name }}')">
+        </div>
+        {% else %}
+        <p class="text-muted">No screenshot available</p>
+        {% endif %}
+    </div>
+
+    <!-- Site Settings -->
+    <div class="detail-card">
+        <h3>Site Settings</h3>
+        <form method="POST" action="{{ url_for('site_edit', site_id=site.id) }}">
+            <div class="form-group">
+                <label for="edit-name">Name</label>
+                <input type="text" id="edit-name" name="name" value="{{ site.name }}">
+            </div>
+            <div class="form-group">
+                <label for="edit-url">URL</label>
+                <input type="text" id="edit-url" name="url" value="{{ site.url }}">
+            </div>
+            <div class="form-group">
+                <label for="edit-interval">Check Interval (min)</label>
+                <input type="number" id="edit-interval" name="check_interval" value="{{ site.check_interval }}" min="1">
+            </div>
+            <div class="form-group">
+                <label for="edit-threshold">Diff Threshold (%)</label>
+                <input type="number" id="edit-threshold" name="diff_threshold" value="{{ site.diff_threshold }}" min="0" max="100" step="0.1">
+            </div>
+            <div class="form-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" name="is_active" {% if site.is_active %}checked{% endif %}>
+                    Active Monitoring
+                </label>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Save Changes</button>
+        </form>
+    </div>
+</div>
+
+<!-- Check History -->
+<div class="section-header">
+    <h2>Check History</h2>
+</div>
+<div class="table-container">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Status</th>
+                <th>HTTP</th>
+                <th>Response</th>
+                <th>SSL</th>
+                <th>Diff %</th>
+                <th>Screenshot</th>
+                <th>Error</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for check in checks %}
+            <tr>
+                <td>{{ check.checked_at }}</td>
+                <td>
+                    <span class="badge {% if check.is_up %}badge-green{% else %}badge-red{% endif %}">
+                        {{ 'UP' if check.is_up else 'DOWN' }}
+                    </span>
+                </td>
+                <td>{{ check.status_code or '---' }}</td>
+                <td>{{ check.response_time_ms|round(0)|int if check.response_time_ms else '---' }}ms</td>
+                <td>
+                    <span class="{% if check.ssl_valid %}text-green{% else %}text-red{% endif %}">
+                        {{ 'Valid' if check.ssl_valid else 'Invalid' }}
+                    </span>
+                </td>
+                <td class="{% if check.diff_flagged %}text-yellow{% endif %}">
+                    {{ '%.1f'|format(check.diff_percent) if check.diff_percent is not none else '---' }}%
+                </td>
+                <td>
+                    {% if check.screenshot_path %}
+                    <img src="{{ url_for('static', filename=check.screenshot_path) }}" alt="thumb"
+                         class="thumb" onclick="openScreenshot(this.src.replace('thumb',''), '{{ site.name }}')">
+                    {% endif %}
+                </td>
+                <td class="text-red text-xs">{{ check.error_message or '' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Health Events -->
+{% if events %}
+<div class="section-header">
+    <h2>Health Events</h2>
+</div>
+<div class="events-list">
+    {% for event in events %}
+    <div class="event-item {% if event.resolved %}resolved{% endif %}">
+        <div class="event-type badge badge-{{ 'red' if event.event_type == 'down' else 'yellow' }}">
+            {{ event.event_type }}
+        </div>
+        <div class="event-message">{{ event.message }}</div>
+        <div class="event-time text-muted text-xs">{{ event.created_at }}</div>
+        {% if not event.resolved %}
+        <form method="POST" action="{{ url_for('health_resolve', event_id=event.id) }}" style="display:inline">
+            <button type="submit" class="btn btn-sm btn-ghost">Resolve</button>
+        </form>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Screenshot Modal -->
+<div id="screenshot-modal" class="modal" onclick="closeScreenshot()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3 id="modal-title"></h3>
+            <button class="btn btn-ghost" onclick="closeScreenshot()">&times;</button>
+        </div>
+        <img id="modal-screenshot" src="" alt="Full screenshot">
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function triggerCheckSingle(siteId) {
+    fetch('/api/check/' + siteId, { method: 'POST' })
+        .then(r => r.json())
+        .then(() => {
+            setTimeout(() => location.reload(), 15000);
+        });
+}
+
+function openScreenshot(src, name) {
+    document.getElementById('modal-screenshot').src = src;
+    document.getElementById('modal-title').textContent = name;
+    document.getElementById('screenshot-modal').classList.add('active');
+}
+
+function closeScreenshot() {
+    document.getElementById('screenshot-modal').classList.remove('active');
+}
+</script>
+{% endblock %}
