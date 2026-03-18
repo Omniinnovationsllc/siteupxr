@@ -11,32 +11,37 @@ from datetime import datetime
 import requests
 
 from config import Config
-from models import create_notification
+from models import create_notification, get_setting
 
 logger = logging.getLogger(__name__)
 
 
 def send_email(subject, body_html, to_email=None):
     """Send email notification via SMTP."""
-    if not Config.SMTP_SERVER or not Config.SMTP_USERNAME:
+    smtp_server = get_setting("smtp_server") or Config.SMTP_SERVER
+    smtp_username = get_setting("smtp_username") or Config.SMTP_USERNAME
+    smtp_password = get_setting("smtp_password") or Config.SMTP_PASSWORD
+    smtp_port = int(get_setting("smtp_port") or Config.SMTP_PORT or 587)
+    to = to_email or get_setting("notification_email") or Config.NOTIFICATION_EMAIL
+
+    if not smtp_server or not smtp_username:
         logger.warning("SMTP not configured, skipping email")
         return False
 
-    to = to_email or Config.NOTIFICATION_EMAIL
     if not to:
         return False
 
     msg = MIMEMultipart("alternative")
     msg["Subject"] = f"[SiteUpXR] {subject}"
-    msg["From"] = Config.SMTP_USERNAME
+    msg["From"] = smtp_username
     msg["To"] = to
     msg.attach(MIMEText(body_html, "html"))
 
     try:
-        with smtplib.SMTP(Config.SMTP_SERVER, Config.SMTP_PORT) as server:
+        with smtplib.SMTP(smtp_server, smtp_port) as server:
             server.ehlo()
             server.starttls()
-            server.login(Config.SMTP_USERNAME, Config.SMTP_PASSWORD)
+            server.login(smtp_username, smtp_password)
             server.send_message(msg)
         logger.info(f"Email sent: {subject}")
         return True
@@ -47,7 +52,7 @@ def send_email(subject, body_html, to_email=None):
 
 def send_webhook(message, url=None):
     """Send webhook notification (Discord/Slack compatible JSON)."""
-    webhook_url = url or Config.WEBHOOK_URL
+    webhook_url = url or get_setting("webhook_url") or Config.WEBHOOK_URL
     if not webhook_url:
         logger.warning("Webhook URL not configured, skipping")
         return False
